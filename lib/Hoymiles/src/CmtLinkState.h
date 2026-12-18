@@ -11,6 +11,10 @@
 struct CmtLinkState {
 
     uint32_t frequency = 0;
+    bool wasOnline = false;
+    bool searching = false;
+    uint32_t recoveryCount = 0;
+    uint32_t lastRecoveryEpoch = 0;
 
 
     uint16_t probeStep = 0;

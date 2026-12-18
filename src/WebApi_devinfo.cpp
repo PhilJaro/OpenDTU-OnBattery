@@ -41,6 +41,15 @@ void WebApiDevInfoClass::onDevInfoStatus(AsyncWebServerRequest* request)
         root["rf_fw_version"] = inv->RfInfo()->getRfFirmwareVersionStr();
         root["rf_module_line"] = String(inv->RfInfo()->getModuleLineChar());
         root["rf_cmt_frequency"] = inv->CmtLink.frequency;
+        auto* cmt = Hoymiles.getRadioCmt();
+        if (cmt && inv->getRadio() == cmt) {
+            root["rf_target_frequency"] = cmt->getInverterTargetFrequency();
+            root["rf_searching"] = inv->CmtLink.searching && !inv->isReachable()
+                && (inv->getEnablePolling() || inv->getEnableCommands());
+            root["rf_reachable"] = inv->isReachable();
+            root["rf_recovery_count"] = inv->CmtLink.recoveryCount;
+            root["rf_last_recovery"] = inv->CmtLink.lastRecoveryEpoch;
+        }
     }
 
     WebApi.sendJsonResponse(request, response, __FUNCTION__, __LINE__);

@@ -4,6 +4,7 @@
  */
 #include "Hoymiles.h"
 #include "HoymilesUtils.h"
+#include <ctime>
 #include "inverters/HERF_1CH.h"
 #include "inverters/HERF_2CH.h"
 #include "inverters/HERF_4CH.h"
@@ -72,7 +73,15 @@ void HoymilesClass::loop()
             if (!iv->isReachable()) {
                 iv->sendChangeChannelRequest();
             } else {
-                iv->CmtLink.acceptedNoLink = 0;
+                auto& link = iv->CmtLink;
+                link.acceptedNoLink = 0;
+                // Count a return to reachability once, not every probe reply or initial discovery.
+                if (link.searching && link.wasOnline) {
+                    ++link.recoveryCount;
+                    link.lastRecoveryEpoch = HoymilesUtils::getTimeAvailable() ? std::time(nullptr) : 0;
+                }
+                link.searching = false;
+                link.wasOnline = true;
             }
 
             if (HoymilesUtils::getTimeAvailable()) {

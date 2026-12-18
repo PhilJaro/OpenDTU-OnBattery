@@ -12,4 +12,11 @@ export interface DevInfoStatus {
     rf_valid_data: boolean;
     rf_hw_version: string;
     rf_fw_version: string;
+    rf_module_line: string;
+    rf_cmt_frequency: number;
+    rf_target_frequency?: number;
+    rf_searching: boolean;
+    rf_reachable: boolean;
+    rf_recovery_count: number;
+    rf_last_recovery: number;
 }
