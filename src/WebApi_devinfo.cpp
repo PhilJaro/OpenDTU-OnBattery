@@ -44,7 +44,7 @@ void WebApiDevInfoClass::onDevInfoStatus(AsyncWebServerRequest* request)
         auto* cmt = Hoymiles.getRadioCmt();
         if (cmt && inv->getRadio() == cmt) {
             root["rf_target_frequency"] = cmt->getInverterTargetFrequency();
-            root["rf_searching"] = inv->CmtLink.searching && !inv->isReachable()
+            root["rf_searching"] = inv->CmtLink.searching
                 && (inv->getEnablePolling() || inv->getEnableCommands());
             root["rf_reachable"] = inv->isReachable();
             root["rf_recovery_count"] = inv->CmtLink.recoveryCount;

@@ -10,6 +10,11 @@
 #undef TAG
 static const char* TAG = "hoymiles";
 
+static bool singleChannel(InverterAbstract* inv)
+{
+    return inv->RfInfo()->containsValidData() && inv->RfInfo()->getModuleLine() == RfModuleLine::A;
+}
+
 void CmtLinkRecovery::onUnreachable(InverterAbstract* inv)
 {
     HoymilesRadio_CMT* radio = Hoymiles.getRadioCmt();
@@ -30,6 +35,32 @@ void CmtLinkRecovery::onUnreachable(InverterAbstract* inv)
         return;
     }
 
+    if (singleChannel(inv)) {
+        // At most one extra command per poll. Never add scans behind queued work.
+        link.searching = true;
+        if (radio->getQueueSize() != 0) {
+            return;
+        }
+        if (link.frequency && ++link.failCount >= FAILS_BEFORE_RESCAN) {
+            link.frequency = 0;
+            link.failCount = 0;
+        }
+        uint32_t frequency = 0;
+        if (!radio->getNeighbourFrequency(link.probeStep, frequency)) {
+            // Normal stats already try the working channel. Retry boot once per sweep.
+            link.probeStep = 0;
+            link.frequency = 0;
+            enqueueChannelChange(inv);
+            return;
+        }
+        ++link.probeStep;
+        auto cmd = radio->prepareCommand<RfInfoCommand>(inv);
+        cmd->setProbeFrequency(frequency);
+        radio->enqueCommand(cmd);
+        return;
+    }
+
+    enqueueChannelChange(inv);
     if (link.frequency != 0 && ++link.failCount >= FAILS_BEFORE_RESCAN) {
         ESP_LOGW(TAG, "%s: no answer on %.3f MHz any more, searching again",
             inv->serialString().c_str(), link.frequency / 1000000.0);
@@ -78,7 +109,10 @@ void CmtLinkRecovery::onProbeHit(InverterAbstract* inv, const uint32_t frequency
         onTargetRing = hitChannel == ring[0] || hitChannel == ring[1] || hitChannel == ring[2];
     }
 
-    const uint32_t learned = onTargetRing ? 0 : frequency;
+    // A receives on one exact channel; its neighbours are not interchangeable.
+    const bool exact = singleChannel(inv);
+    const bool useTarget = exact ? frequency == radio->getInverterTargetFrequency() : onTargetRing;
+    const uint32_t learned = useTarget ? 0 : frequency;
 
     if (link.frequency != learned) {
         ESP_LOGI(TAG, "%s answered on %.3f MHz (DTU frequency %.3f MHz)",
@@ -92,7 +126,7 @@ void CmtLinkRecovery::onProbeHit(InverterAbstract* inv, const uint32_t frequency
     if (learned == 0) {
         link.acceptedNoLink = 0;
         link.moveAttempts = 0;
-    } else if (link.moveAttempts < MAX_MOVE_ATTEMPTS) {
+    } else if (!exact && link.moveAttempts < MAX_MOVE_ATTEMPTS) {
         link.moveAttempts++;
         enqueueChannelChange(inv, learned);
     }
@@ -145,6 +179,9 @@ void CmtLinkRecovery::onChannelChangeAccepted(InverterAbstract* inv, const uint8
     ESP_LOGI(TAG, "%s: channel change accepted (module profile 0x%02x, start channel %u)",
         inv->serialString().c_str(), profile, static_cast<unsigned>(startChannel));
 
+    if (singleChannel(inv)) {
+        return; // Verify via the next regular stats request instead of a second probe.
+    }
     auto cmd = inv->getRadio()->prepareCommand<RfInfoCommand>(inv);
     cmd->setProbeFrequency(radio->getInverterTargetFrequency());
     inv->getRadio()->enqueCommand(cmd);
@@ -164,7 +201,7 @@ void CmtLinkRecovery::onChannelChangeRejected(InverterAbstract* inv, const uint8
     ESP_LOGW(TAG, "%s: channel change rejected, module has profile 0x%02x and start channel %u",
         inv->serialString().c_str(), profile, static_cast<unsigned>(startChannel));
 
-    if (changed) {
+    if (changed && !singleChannel(inv)) {
         enqueueChannelChange(inv, 0);
     }
 }

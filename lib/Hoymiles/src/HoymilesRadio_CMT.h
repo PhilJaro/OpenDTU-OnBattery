@@ -74,6 +74,7 @@ public:
     void setRxHopping(const bool enabled) { _rxHopEnabled = enabled; }
     bool getRxHopping() const { return _rxHopEnabled; }
 
+    bool getNeighbourFrequency(uint16_t step, uint32_t& frequency) const;
     bool getProbeFrequency(const uint16_t step, uint32_t& frequency, const uint8_t startChannel = 0) const;
 
     uint32_t getInvBootRingFrequency(const uint8_t startChannel = 0) const;
