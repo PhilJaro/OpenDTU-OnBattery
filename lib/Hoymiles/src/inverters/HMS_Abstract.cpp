@@ -19,10 +19,6 @@ bool HMS_Abstract::sendChangeChannelRequest()
         return false;
     }
 
-    if (!CmtLinkRecovery::isHeard(this)) {
-        CmtLinkRecovery::enqueueChannelChange(this);
-    }
-
     CmtLinkRecovery::onUnreachable(this);
 
     return true;

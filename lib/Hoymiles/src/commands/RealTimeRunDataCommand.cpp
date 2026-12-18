@@ -19,6 +19,8 @@ Command structure:
 ID   Target Addr   Source Addr   Idx  DT   ?    Time          Gap             Password      CRC16   CRC8
 */
 #include "RealTimeRunDataCommand.h"
+#include "HoymilesUtils.h"
+#include <ctime>
 #include "inverters/InverterAbstract.h"
 #include <esp_log.h>
 
@@ -68,6 +70,19 @@ bool RealTimeRunDataCommand::handleResponse(const fragment_t fragment[], const u
     _inv->Statistics()->endAppendFragment();
     _inv->Statistics()->resetRxFailureCount();
     _inv->Statistics()->setLastUpdate(millis());
+
+    // Only CRC-checked, complete telemetry can finish a search. RF ACKs are not data.
+    auto& link = _inv->CmtLink;
+    if (link.searching && link.wasOnline) {
+        ++link.recoveryCount;
+        link.lastRecoveryEpoch = HoymilesUtils::getTimeAvailable() ? std::time(nullptr) : 0;
+    }
+    link.wasOnline = true;
+    link.searching = false;
+    if (_inv->RfInfo()->getModuleLine() == RfModuleLine::A) {
+        link.probeStep = 0;
+        link.failCount = 0;
+    }
     return true;
 }
 

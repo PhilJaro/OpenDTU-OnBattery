@@ -97,6 +97,28 @@ uint32_t HoymilesRadio_CMT::getInvBootRingFrequency(const uint8_t startChannel) 
     return getFrequencyFromChannel(channel);
 }
 
+bool HoymilesRadio_CMT::getNeighbourFrequency(uint16_t step, uint32_t& frequency) const
+{
+    const auto& def = countryDefinition.at(_countryMode);
+    // Alternate above/below target, skipping channels outside the regional band.
+    for (int32_t i = 0; i < 8; ++i) {
+        const int32_t offset = (i / 2 + 1) * (i % 2 == 0 ? 1 : -1);
+        const int32_t candidate = static_cast<int32_t>(_inverterTargetFrequency)
+            + offset * static_cast<int32_t>(getChannelWidth());
+        if (candidate < static_cast<int32_t>(def.Freq_Legal_Min)
+            || candidate > static_cast<int32_t>(def.Freq_Legal_Max)
+            || getChannelFromFrequency(candidate) == 0xFF) {
+            continue;
+        }
+        if (step == 0) {
+            frequency = candidate;
+            return true;
+        }
+        --step;
+    }
+    return false;
+}
+
 bool HoymilesRadio_CMT::getProbeFrequency(const uint16_t step, uint32_t& frequency, const uint8_t moduleStartChannel) const
 {
     const CountryFrequencyDefinition_t& def = countryDefinition.at(_countryMode);
