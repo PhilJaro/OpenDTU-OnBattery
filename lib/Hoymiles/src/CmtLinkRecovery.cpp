@@ -47,6 +47,7 @@ void CmtLinkRecovery::onUnreachable(InverterAbstract* inv)
             }
         }
         link.probeStep++;
+        link.searching = true;
 
         auto cmd = inv->getRadio()->prepareCommand<RfInfoCommand>(inv);
         cmd->setProbeFrequency(frequency);

@@ -60,6 +60,36 @@
                 <td>{{ $t('devinfo.RfFirmwareVersion') }}</td>
                 <td>{{ devInfoList.rf_fw_version }}</td>
             </tr>
+            <template v-if="devInfoList.rf_target_frequency">
+                <tr>
+                    <td>{{ $t('devinfo.CmtModule') }}</td>
+                    <td>{{ devInfoList.rf_valid_data ? devInfoList.rf_module_line : '—' }}</td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtTarget') }}</td>
+                    <td>{{ mhz(devInfoList.rf_target_frequency) }}</td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtLearned') }}</td>
+                    <td>{{ mhz(devInfoList.rf_cmt_frequency) }}</td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtOffset') }}</td>
+                    <td>{{ offset }}</td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtRecovery') }}</td>
+                    <td><span class="badge" :class="radioStatus.color">{{ $t(radioStatus.label) }}</span></td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtCount') }}</td>
+                    <td>{{ devInfoList.rf_recovery_count }}</td>
+                </tr>
+                <tr>
+                    <td>{{ $t('devinfo.CmtLast') }}</td>
+                    <td>{{ lastRecovery }}</td>
+                </tr>
+            </template>
         </tbody>
     </table>
 </template>
@@ -80,7 +110,31 @@ export default defineComponent({
     props: {
         devInfoList: { type: Object as PropType<DevInfoStatus>, required: true },
     },
+    methods: {
+        mhz(hz: number) {
+            if (!hz) return '—';
+            const options = { minimumFractionDigits: 2, maximumFractionDigits: 3 };
+            return (hz / 1e6).toLocaleString(this.$i18n.locale, options) + ' MHz';
+        },
+    },
     computed: {
+        offset() {
+            const { rf_cmt_frequency: learned, rf_target_frequency: target } = this.devInfoList;
+            if (!learned || !target) return '—';
+            const delta = (learned - target) / 1000;
+            return (delta > 0 ? '+' : '') + delta.toLocaleString(this.$i18n.locale) + ' kHz';
+        },
+        radioStatus() {
+            const info = this.devInfoList;
+            if (info.rf_searching) return { label: 'devinfo.CmtSearching', color: 'text-bg-warning' };
+            if (!info.rf_reachable) return { label: 'devinfo.CmtOffline', color: 'text-bg-secondary' };
+            if (info.rf_cmt_frequency) return { label: 'devinfo.CmtAlternate', color: 'text-bg-info' };
+            return { label: 'devinfo.CmtNormal', color: 'text-bg-success' };
+        },
+        lastRecovery() {
+            const epoch = this.devInfoList.rf_last_recovery;
+            return epoch ? new Date(epoch * 1000).toLocaleString(this.$i18n.locale) : '—';
+        },
         formatVersion() {
             return (value: number) => {
                 const version_major = Math.floor(value / 10000);
